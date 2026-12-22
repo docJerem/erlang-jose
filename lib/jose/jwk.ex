@@ -895,12 +895,14 @@ defmodule JOSE.JWK do
   Passing another `JOSE.JWK` results in different behavior depending on the `"kty"`:
 
     * `"EC"` - uses the same named curve to generate a new key
+    * `"AKP"` - uses the same algorithm to generate a new key
     * `"oct"` - uses the byte size to generate a new key
     * `"OKP"` - uses the same named curve to generate a new key
     * `"RSA"` - uses the same modulus and exponent sizes to generate a new key
 
   The following initialization params may also be used:
 
+    * `{:akp, :"ML-DSA-44" | :"ML-DSA-65" | :"ML-DSA-87"}` - generates an `"AKP"` key for the specified ML-DSA algorithm (requires Erlang/OTP 29.2 or later built against OpenSSL 3.5 or later)
     * `{:ec, "secp256k1", "P-256" | "P-384" | "P-521"}` - generates an `"EC"` key using the `"secp256k1"`, `"P-256"`, `"P-384"`, or `"P-521"` curves
     * `{:oct, bytes}` - generates an `"oct"` key made of a random `bytes` number of bytes
     * `{:okp, :Ed25519 | :Ed25519ph | :Ed448 | :Ed448ph | :X25519 | :X448}` - generates an `"OKP"` key using the specified EdDSA or ECDH edwards curve

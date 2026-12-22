@@ -138,6 +138,28 @@ defmodule JOSE do
   defdelegate json_module(module), to: :jose
 
   @doc """
+  Gets the current ML-DSA module used by `jose_mldsa`, see `mldsa_module/1` for default.
+
+  Returns `:jose_mldsa_unsupported` when ML-DSA is not available.
+  """
+  @spec mldsa_module() :: module()
+  defdelegate mldsa_module(), to: :jose
+
+  @doc """
+  Sets the current ML-DSA module used by `jose_mldsa`.
+
+  Currently supported ML-DSA modules (first found is used as default):
+
+    * `crypto` - requires Erlang/OTP 29.2 or later built against OpenSSL 3.5 or later
+
+  There is no pure Erlang implementation: `crypto_fallback/0` has no effect on ML-DSA.
+
+  Additional modules that implement the `jose_mldsa` behavior may also be used.
+  """
+  @spec mldsa_module(module()) :: :ok
+  defdelegate mldsa_module(module), to: :jose
+
+  @doc """
   Gets the current SHA3 module used by `jose_sha3`, see `sha3_module/1` for default.
   """
   @spec sha3_module() :: module()

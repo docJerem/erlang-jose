@@ -124,6 +124,32 @@ JOSE.sha3_module(:keccakf1600)   # uses a NIF written in C with timeslice reduct
 JOSE.sha3_module(:jose_jwa_sha3) # uses the pure Erlang implementation (slow)
 ```
 
+#### ML-DSA Support
+
+The post-quantum signature algorithms `ML-DSA-44`, `ML-DSA-65`, and `ML-DSA-87` ([FIPS 204](https://doi.org/10.6028/NIST.FIPS.204)) are supported as specified by [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html), with the `AKP` key type.
+
+ML-DSA is only provided by the native [`crypto`](https://www.erlang.org/doc/apps/crypto/crypto.html) application.  It requires:
+
+ * Erlang/OTP 29.2 or later, which is the first release able to derive the public key from the 32-byte seed that RFC 9964 uses as the private key
+ * Erlang/OTP built against OpenSSL 3.5 or later
+
+`jose` checks at startup whether ML-DSA actually works.  When it does not, `jose` behaves as before and the algorithms are absent from `jose_jwa:supports/0`: keys can still be parsed, but generating a key, signing, and verifying raise `operation_not_supported`.  There is no pure Erlang fallback, so [`crypto_fallback`](#cryptographic-algorithm-fallback) has no effect on ML-DSA.
+
+```elixir
+jwk = JOSE.JWK.generate_key({:akp, :"ML-DSA-65"})
+signed = JOSE.JWK.sign("{}", jwk) |> JOSE.JWS.compact() |> elem(1)
+{true, "{}", _} = JOSE.JWK.verify_strict(signed, ["ML-DSA-65"], JOSE.JWK.to_public(jwk))
+```
+
+Some things differ from the other key types:
+
+ * `"alg"` is part of the key: it is required, it is covered by the JWK thumbprint, and a key only signs and verifies with its own algorithm.
+ * Signing is randomized: signing the same message twice gives two different signatures.
+ * Signatures are 2,420 to 4,627 bytes and public keys 1,312 to 2,592 bytes, so tokens are much larger than with ECDSA or EdDSA.  Check the header size limits of anything that transports them.
+ * PEM and DER files must contain the seed.  A PKCS #8 file holding only the expanded private key is rejected, since the seed cannot be recovered from it.
+
+Other modules which implement the `jose_mldsa` behavior may also be used with `JOSE.mldsa_module/1`.
+
 #### Cryptographic Algorithm Fallback
 
 `jose` strives to support [all](#algorithm-support) of the cryptographic algorithms specified in the [JOSE RFCs](https://tools.ietf.org/wg/jose/).
@@ -551,6 +577,9 @@ EncryptedECDHES = jose_jwk:box_encrypt(AliceToBob, BobPublicJWK, AlicePrivateJWK
 
 #### `"alg"` [RFC 7518 Section 6](https://tools.ietf.org/html/rfc7518#section-6)
 
+- [X] `AKP` with `{"alg":"ML-DSA-44"}` <sup>[RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html), [native only](#ml-dsa-support)</sup>
+- [X] `AKP` with `{"alg":"ML-DSA-65"}` <sup>[RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html), [native only](#ml-dsa-support)</sup>
+- [X] `AKP` with `{"alg":"ML-DSA-87"}` <sup>[RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html), [native only](#ml-dsa-support)</sup>
 - [X] `EC`
 - [X] `oct`
 - [X] `OKP` <sup>[RFC 8037](https://tools.ietf.org/html/rfc8037)</sup>
@@ -578,6 +607,9 @@ EncryptedECDHES = jose_jwk:box_encrypt(AliceToBob, BobPublicJWK, AlicePrivateJWK
 - [X] `HS256`
 - [X] `HS384`
 - [X] `HS512`
+- [X] `ML-DSA-44` <sup>[RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html), [native only](#ml-dsa-support)</sup>
+- [X] `ML-DSA-65` <sup>[RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html), [native only](#ml-dsa-support)</sup>
+- [X] `ML-DSA-87` <sup>[RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html), [native only](#ml-dsa-support)</sup>
 - [X] `Poly1305` <sup>non-standard</sup>
 - [X] `PS256`
 - [X] `PS384`

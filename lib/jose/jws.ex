@@ -33,6 +33,9 @@ defmodule JOSE.JWS do
     * `"HS256"`
     * `"HS384"`
     * `"HS512"`
+    * `"ML-DSA-44"` (native only, see below)
+    * `"ML-DSA-65"` (native only, see below)
+    * `"ML-DSA-87"` (native only, see below)
     * `"Poly1305"`
     * `"PS256"`
     * `"PS384"`
@@ -92,6 +95,35 @@ defmodule JOSE.JWS do
       iex> signed_eddsa = JOSE.JWS.sign(jwk_eddsa, "{}", %{ "alg" => "EdDSA" }) |> JOSE.JWS.compact |> elem(1)
       "eyJhbGciOiJFZERTQSJ9.e30.rhb5ZY7MllNbW9q-SCn_NglhYtaRGMXEUDj6BvJjltOt19tEI_1wFrVK__jL91i9hO7WtVqRH_OfHiilnO1CAQ"
       iex> JOSE.JWS.verify(jwk_eddsa, signed_eddsa) |> elem(0)
+      true
+
+  ### ML-DSA-44, ML-DSA-65, and ML-DSA-87
+
+  The post-quantum signature algorithms of [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html)
+  require Erlang/OTP 29.2 or later built against OpenSSL 3.5 or later. They have no
+  fallback, so `JOSE.crypto_fallback/1` has no effect on them.
+
+  The algorithm is part of the key: a key only signs and verifies with its own algorithm.
+  Signing is randomized, so the same input gives a different signature every time.
+
+      # let's generate the 3 keys we'll use below
+      jwk_ml_dsa_44 = JOSE.JWK.generate_key({:akp, :"ML-DSA-44"})
+      jwk_ml_dsa_65 = JOSE.JWK.generate_key({:akp, :"ML-DSA-65"})
+      jwk_ml_dsa_87 = JOSE.JWK.generate_key({:akp, :"ML-DSA-87"})
+
+      # ML-DSA-44
+      iex> signed_ml_dsa_44 = JOSE.JWS.sign(jwk_ml_dsa_44, "{}", %{ "alg" => "ML-DSA-44" }) |> JOSE.JWS.compact |> elem(1)
+      iex> JOSE.JWS.verify(jwk_ml_dsa_44, signed_ml_dsa_44) |> elem(0)
+      true
+
+      # ML-DSA-65
+      iex> signed_ml_dsa_65 = JOSE.JWS.sign(jwk_ml_dsa_65, "{}", %{ "alg" => "ML-DSA-65" }) |> JOSE.JWS.compact |> elem(1)
+      iex> JOSE.JWS.verify(jwk_ml_dsa_65, signed_ml_dsa_65) |> elem(0)
+      true
+
+      # ML-DSA-87
+      iex> signed_ml_dsa_87 = JOSE.JWS.sign(jwk_ml_dsa_87, "{}", %{ "alg" => "ML-DSA-87" }) |> JOSE.JWS.compact |> elem(1)
+      iex> JOSE.JWS.verify(jwk_ml_dsa_87, signed_ml_dsa_87) |> elem(0)
       true
 
   ### ES256, ES384, and ES512

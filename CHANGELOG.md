@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+* Enhancements
+  * Add the post-quantum signature algorithms `ML-DSA-44`, `ML-DSA-65`, and `ML-DSA-87` with the `AKP` key type, as specified by [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html). This includes JWK thumbprints, key generation, and PEM/DER import and export ([RFC 9881](https://www.rfc-editor.org/rfc/rfc9881.html)).
+  * Add `jose:mldsa_module/0,1` and the `jose_mldsa` behaviour.
+* Notes
+  * ML-DSA is only provided by the native `crypto` application and requires Erlang/OTP 29.2 or later built against OpenSSL 3.5 or later. `jose` checks at startup whether it works. Otherwise the algorithms are reported as unsupported and nothing else changes: the minimum supported Erlang/OTP version is the same.
+  * There is no pure Erlang implementation of ML-DSA, and `crypto_fallback` has no effect on it.
+
 ## 1.11.13 (2026-10-26)
 
 * Security Patches

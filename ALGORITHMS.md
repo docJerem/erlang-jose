@@ -43,3 +43,11 @@ The following are algorithms related to the draft [CFRG ECDH and signatures in J
 | SHAKE256  | Hash         | [`keccakf1600`](https://github.com/potatosalad/erlang-keccakf1600), [`libdecaf`](https://github.com/potatosalad/erlang-libdecaf) | [`jose_jwa_sha3`](https://github.com/potatosalad/erlang-jose/blob/main/src/jose_jwa_sha3.erl) | [FIPS 202](http://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.202.pdf) |
 | X25519    | Key Exchange | [`libsodium`](https://github.com/potatosalad/erlang-libsodium) | [`jose_jwa_curve25519`](https://github.com/potatosalad/erlang-jose/blob/main/src/jose_jwa_curve25519.erl) | [RFC 7748](https://tools.ietf.org/html/rfc7748#section-5) |
 | X448      | Key Exchange | [`libdecaf`](https://github.com/potatosalad/erlang-libdecaf) | [`jose_jwa_curve448`](https://github.com/potatosalad/erlang-jose/blob/main/src/jose_jwa_curve448.erl) | [RFC 7748](https://tools.ietf.org/html/rfc7748#section-5) |
+
+The following are the post-quantum algorithms of [ML-DSA for JOSE and COSE](https://www.rfc-editor.org/rfc/rfc9964.html).  They are only provided by the native `crypto` application, on Erlang/OTP 29.2 or later built against OpenSSL 3.5 or later, and have no fallback:
+
+| Algorithm | Purpose   | Native                 | Fallback | Definition |
+| --------- | --------- | ---------------------- | -------- | ---------- |
+| ML-DSA-44 | Signature | OTP 29.2, OpenSSL 3.5  |          | [FIPS 204](https://doi.org/10.6028/NIST.FIPS.204) |
+| ML-DSA-65 | Signature | OTP 29.2, OpenSSL 3.5  |          | [FIPS 204](https://doi.org/10.6028/NIST.FIPS.204) |
+| ML-DSA-87 | Signature | OTP 29.2, OpenSSL 3.5  |          | [FIPS 204](https://doi.org/10.6028/NIST.FIPS.204) |

@@ -7,6 +7,53 @@ There are four key generation methods described below for each key type:
 * Method 3: `jose_jwe:generate_key/1` or `JOSE.JWE.generate_key/1`
 * Method 4: `jose_jws:generate_key/1` or `JOSE.JWS.generate_key/1`
 
+## AKP
+
+This key type is an algorithm key pair: the algorithm of the key is given by its required `"alg"` (see [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html)).  The `ML-DSA-44`, `ML-DSA-65`, and `ML-DSA-87` algorithms are supported, on Erlang/OTP 29.2 or later built against OpenSSL 3.5 or later.
+
+### Method 1
+
+OpenSSL 3.5 or later is required.  The PEM file must contain the seed, which is the default.
+
+```bash
+openssl genpkey -algorithm ML-DSA-65 -out ml-dsa-65.pem
+```
+
+The PEM file can then be read by `jose`:
+
+```elixir
+jwk = JOSE.JWK.from_pem_file("ml-dsa-65.pem")
+```
+
+### Method 2
+
+```elixir
+jwk_ML_DSA_44 = JOSE.JWK.generate_key({:akp, :"ML-DSA-44"})
+jwk_ML_DSA_65 = JOSE.JWK.generate_key({:akp, :"ML-DSA-65"})
+jwk_ML_DSA_87 = JOSE.JWK.generate_key({:akp, :"ML-DSA-87"})
+```
+
+Keys may also be generated based on other keys.  The new key will use the same algorithm as the supplied key.
+
+```elixir
+old_jwk = JOSE.JWK.from_pem_file("ml-dsa-65.pem")
+new_jwk = JOSE.JWK.generate_key(old_jwk)
+```
+
+### Method 3
+
+`AKP` keys with an ML-DSA algorithm are signature keys and cannot be used for encryption.
+
+### Method 4
+
+If you have a JWS header with one of the ML-DSA signature algorithms specified, a corresponding AKP key will be generated.
+
+```elixir
+jwk_ML_DSA_44 = JOSE.JWS.generate_key(%{"alg" => "ML-DSA-44"})
+jwk_ML_DSA_65 = JOSE.JWS.generate_key(%{"alg" => "ML-DSA-65"})
+jwk_ML_DSA_87 = JOSE.JWS.generate_key(%{"alg" => "ML-DSA-87"})
+```
+
 ## EC
 
 The three curve types defined in the [JWA RFC 7518](https://tools.ietf.org/html/rfc7518#section-6.2.1.1) for the `EC` key type are:
