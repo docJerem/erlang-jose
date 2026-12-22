@@ -153,6 +153,8 @@
 -define(KTY_OKP_Ed448ph_MODULE,   jose_jwk_kty_okp_ed448ph).
 -define(KTY_OKP_X448_MODULE,      jose_jwk_kty_okp_x448).
 
+-define(KTY_AKP_MLDSA_MODULE, jose_jwk_kty_akp_mldsa).
+
 %%====================================================================
 %% Decode API functions
 %%====================================================================
@@ -305,6 +307,16 @@ from_map({JWK, Modules=#{ kty := Module }, Map=#{ <<"kty">> := _ }}) ->
 	from_map({JWK#jose_jwk{ kty = {Module, KTY} }, maps:remove(kty, Modules), Fields});
 from_map({JWK, Modules, Map=#{ <<"keys">> := _ }}) ->
 	from_map({JWK, Modules#{ keys => ?KEYS_MODULE }, Map});
+%% RFC 9964: the algorithm of an "AKP" key is given by its required "alg".
+from_map({JWK, Modules, Map=#{ <<"kty">> := <<"AKP">>, <<"alg">> := ALG }})
+		when ALG =:= <<"ML-DSA-44">>
+		orelse ALG =:= <<"ML-DSA-65">>
+		orelse ALG =:= <<"ML-DSA-87">> ->
+	from_map({JWK, Modules#{ kty => ?KTY_AKP_MLDSA_MODULE }, Map});
+from_map({#jose_jwk{ kty = undefined }, _Modules, #{ <<"kty">> := <<"AKP">>, <<"alg">> := ALG }}) ->
+	{error, {unsupported_akp_alg, ALG}};
+from_map({#jose_jwk{ kty = undefined }, _Modules, #{ <<"kty">> := <<"AKP">> }}) ->
+	{error, {missing_required_keys, [<<"alg">>]}};
 from_map({JWK, Modules, Map=#{ <<"kty">> := <<"EC">> }}) ->
 	from_map({JWK, Modules#{ kty => ?KTY_EC_MODULE }, Map});
 from_map({JWK, Modules, Map=#{ <<"kty">> := <<"oct">> }}) ->

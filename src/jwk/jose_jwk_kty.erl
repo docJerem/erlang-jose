@@ -45,6 +45,8 @@
 -define(KTY_OKP_Ed448ph_MODULE,   jose_jwk_kty_okp_ed448ph).
 -define(KTY_OKP_X448_MODULE,      jose_jwk_kty_okp_x448).
 
+-define(KTY_AKP_MLDSA_MODULE, jose_jwk_kty_akp_mldsa).
+
 %%====================================================================
 %% API functions
 %%====================================================================
@@ -94,6 +96,17 @@ from_oct(OCTBinary) when is_binary(OCTBinary) ->
 from_oct(UnknownKey) ->
 	{error, {unknown_key, UnknownKey}}.
 
+generate_key(P={akp, ALG})
+		when ALG =:= 'ML-DSA-44'
+		orelse ALG =:= 'ML-DSA-65'
+		orelse ALG =:= 'ML-DSA-87' ->
+	jose_jwk:generate_key({#{ kty => ?KTY_AKP_MLDSA_MODULE }, P});
+generate_key(P={akp, ALG, Seed})
+		when is_binary(Seed)
+		andalso (ALG =:= 'ML-DSA-44'
+			orelse ALG =:= 'ML-DSA-65'
+			orelse ALG =:= 'ML-DSA-87') ->
+	jose_jwk:generate_key({#{ kty => ?KTY_AKP_MLDSA_MODULE }, P});
 generate_key(P=#'ECParameters'{}) ->
 	jose_jwk:generate_key({#{ kty => ?KTY_EC_MODULE }, P});
 generate_key(P=#'ECPrivateKey'{}) ->

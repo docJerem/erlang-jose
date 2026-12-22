@@ -52,6 +52,7 @@
 -define(ALG_ECDSA_MODULE,          jose_jws_alg_ecdsa).
 -define(ALG_EDDSA_MODULE,          jose_jws_alg_eddsa).
 -define(ALG_HMAC_MODULE,           jose_jws_alg_hmac).
+-define(ALG_MLDSA_MODULE,          jose_jws_alg_mldsa).
 -define(ALG_NONE_MODULE,           jose_jws_alg_none).
 -define(ALG_POLY1305_MODULE,       jose_jws_alg_poly1305).
 -define(ALG_RSA_PKCS1_V1_5_MODULE, jose_jws_alg_rsa_pkcs1_v1_5).
@@ -110,6 +111,11 @@ from_map({JWS, Modules, Map=#{ <<"alg">> := << "ES", _/binary >> }}) ->
 	from_map({JWS, Modules#{ alg => ?ALG_ECDSA_MODULE }, Map});
 from_map({JWS, Modules, Map=#{ <<"alg">> := << "HS", _/binary >> }}) ->
 	from_map({JWS, Modules#{ alg => ?ALG_HMAC_MODULE }, Map});
+from_map({JWS, Modules, Map=#{ <<"alg">> := ALG }})
+		when ALG =:= <<"ML-DSA-44">>
+		orelse ALG =:= <<"ML-DSA-65">>
+		orelse ALG =:= <<"ML-DSA-87">> ->
+	from_map({JWS, Modules#{ alg => ?ALG_MLDSA_MODULE }, Map});
 from_map({JWS, Modules, Map=#{ <<"alg">> := << "Poly1305" >> }}) ->
 	from_map({JWS, Modules#{ alg => ?ALG_POLY1305_MODULE }, Map});
 from_map({JWS, Modules, Map=#{ <<"alg">> := << "PS", _/binary >> }}) ->
