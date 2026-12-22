@@ -564,4 +564,28 @@ defmodule JOSETest do
 
     assert %JOSE.JWK{kty: {:jose_jwk_kty_okp_ed25519, _}} = JOSE.JWK.from_openssh_key(input)
   end
+
+  # RFC 9964: ML-DSA for JOSE
+  test "ML-DSA sign and verify" do
+    if JOSE.mldsa_module() == :jose_mldsa_unsupported do
+      # Requires Erlang/OTP 29.2 or later built against OpenSSL 3.5 or later.
+      refute System.get_env("JOSE_REQUIRE_MLDSA") == "1", "JOSE_REQUIRE_MLDSA=1 but no ML-DSA provider is available"
+      assert_raise ErlangError, fn -> JOSE.JWK.generate_key({:akp, :"ML-DSA-44"}) end
+    else
+      for alg <- ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"] do
+        jwk = JOSE.JWK.generate_key({:akp, String.to_atom(alg)})
+        public_jwk = JOSE.JWK.to_public(jwk)
+
+        assert {_, %{"kty" => "AKP", "alg" => ^alg, "pub" => pub, "priv" => _}} = JOSE.JWK.to_map(jwk)
+        assert {_, public_map = %{"kty" => "AKP", "alg" => ^alg, "pub" => ^pub}} = JOSE.JWK.to_map(public_jwk)
+        refute Map.has_key?(public_map, "priv")
+        assert JOSE.JWK.thumbprint(jwk) == JOSE.JWK.thumbprint(public_jwk)
+
+        signed = JOSE.JWT.sign(jwk, %{"test" => true}) |> JOSE.JWS.compact() |> elem(1)
+        assert {true, %JOSE.JWT{fields: %{"test" => true}}, %JOSE.JWS{}} = JOSE.JWT.verify_strict(public_jwk, [alg], signed)
+        assert {false, _, _} = JOSE.JWT.verify_strict(public_jwk, ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"] -- [alg], signed)
+        assert {false, _, _} = JOSE.JWT.verify(JOSE.JWK.generate_key(jwk), signed)
+      end
+    end
+  end
 end
