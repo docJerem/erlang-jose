@@ -22,6 +22,7 @@
 -export([curve25519_module/1]).
 -export([curve448_module/1]).
 -export([json_module/1]).
+-export([mldsa_module/1]).
 -export([pbes2_count_maximum/1]).
 -export([sha3_module/1]).
 -export([unsecured_signing/1]).
@@ -74,6 +75,9 @@ curve448_module(Curve448Module) when is_atom(Curve448Module) ->
 
 json_module(JSONModule) when is_atom(JSONModule) ->
 	gen_server:call(?SERVER, {json_module, JSONModule}).
+
+mldsa_module(MLDSAModule) when is_atom(MLDSAModule) ->
+	gen_server:call(?SERVER, {mldsa_module, MLDSAModule}).
 
 -spec pbes2_count_maximum(PBES2CountMaximum) -> ok when PBES2CountMaximum :: non_neg_integer().
 pbes2_count_maximum(PBES2CountMaximum) when is_integer(PBES2CountMaximum) andalso PBES2CountMaximum >= 0 ->
@@ -128,6 +132,10 @@ handle_call({curve448_module, M}, _From, State) ->
 handle_call({json_module, M}, _From, State) ->
 	JSONModule = check_json_module(M),
 	true = ets:insert(?TAB, {json_module, JSONModule}),
+	{reply, ok, State};
+handle_call({mldsa_module, M}, _From, State) ->
+	MLDSAModule = check_mldsa_module(M),
+	true = ets:insert(?TAB, {mldsa_module, MLDSAModule}),
 	{reply, ok, State};
 handle_call({pbes2_count_maximum, PBES2CountMaximum}, _From, State) when is_integer(PBES2CountMaximum) andalso PBES2CountMaximum >= 0 ->
 	true = ets:insert(?TAB, {pbes2_count_maximum, PBES2CountMaximum}),
@@ -202,6 +210,7 @@ support_check() ->
 		fun check_xchacha20_poly1305/2,
 		fun check_curve25519/2,
 		fun check_curve448/2,
+		fun check_mldsa/2,
 		fun check_json/2,
 		fun check_crypto/2,
 		fun check_public_key/2
@@ -392,6 +401,69 @@ check_curve25519_module_does_it_work(Fallback, Module) ->
 	% CtxPHSignature = Module:ed25519ph_sign(Message, SK, Ctx),
 	% true = Module:ed25519ph_verify(CtxPHSignature, Message, PK, Ctx),
 	% true = Fallback:ed25519ph_verify(CtxPHSignature, Message, PK, Ctx),
+	true.
+
+%% @private
+%% ML-DSA has no pure Erlang implementation: `crypto_fallback' is ignored.
+%% The result of the probe cannot change while the node runs, so the entry is
+%% kept across support checks: readers never find the table without it.
+check_mldsa(_Fallback, Entries) ->
+	MLDSAModule = case ets:lookup(?TAB, mldsa_module) of
+		[{mldsa_module, M}] when is_atom(M) ->
+			M;
+		[] ->
+			case application:get_env(jose, mldsa_module, undefined) of
+				undefined ->
+					check_mldsa_modules([crypto]);
+				M when is_atom(M) ->
+					check_mldsa_module(M)
+			end
+	end,
+	[{mldsa_module, MLDSAModule} | Entries].
+
+%% @private
+check_mldsa_module(crypto) ->
+	jose_mldsa_crypto;
+check_mldsa_module(Module) when is_atom(Module) ->
+	Module.
+
+%% @private
+check_mldsa_modules([Module | Modules]) ->
+	case code:ensure_loaded(Module) of
+		{module, Module} ->
+			_ = application:ensure_all_started(Module),
+			RealModule = check_mldsa_module(Module),
+			try check_mldsa_module_does_it_work(RealModule) of
+				true ->
+					RealModule
+			catch _Class:_Reason:_Stacktrace ->
+				check_mldsa_modules(Modules)
+			end;
+		_ ->
+			check_mldsa_modules(Modules)
+	end;
+check_mldsa_modules([]) ->
+	jose_mldsa_unsupported.
+
+%% @private
+%% Whether ML-DSA works depends on the OpenSSL that Erlang/OTP was built
+%% against, and deriving the public key from the seed requires
+%% Erlang/OTP 29.2 or later. So this runs the operations instead of
+%% looking at version numbers.
+check_mldsa_module_does_it_work(Module) ->
+	lists:foreach(fun(ParameterSet) ->
+		PublicKeyBytes = jose_mldsa:publickeybytes(ParameterSet),
+		SignatureBytes = jose_mldsa:signaturebytes(ParameterSet),
+		{PK, Seed = <<_:32/binary>>} = Module:keypair(ParameterSet),
+		PublicKeyBytes = byte_size(PK),
+		{PK, Seed} = Module:keypair(ParameterSet, Seed),
+		PK = Module:seed_to_public(ParameterSet, Seed),
+		Message = crypto:strong_rand_bytes(16),
+		Signature = Module:sign(ParameterSet, Message, Seed),
+		SignatureBytes = byte_size(Signature),
+		true = Module:verify(ParameterSet, Signature, Message, PK),
+		false = Module:verify(ParameterSet, Signature, <<Message/binary, 0>>, PK)
+	end, jose_mldsa:parameter_sets()),
 	true.
 
 %% @private

@@ -209,12 +209,17 @@ crypto_supports() ->
 		{ed448, fun jose_curve448:eddsa_keypair/0},
 		{ed448ph, fun jose_curve448:eddsa_keypair/0},
 		{x25519, fun jose_curve25519:x25519_keypair/0},
-		{x448, fun jose_curve448:x448_keypair/0}
+		{x448, fun jose_curve448:x448_keypair/0},
+		%% Named differently from the `crypto' key types on purpose: `crypto'
+		%% may list ML-DSA while the seed operations required here are missing.
+		{ml_dsa_44, fun() -> true = jose_mldsa:is_supported() end},
+		{ml_dsa_65, fun() -> true = jose_mldsa:is_supported() end},
+		{ml_dsa_87, fun() -> true = jose_mldsa:is_supported() end}
 	]),
 	Supports = crypto:supports(),
 	RecommendedHashs = [md5, poly1305, sha, sha256, sha384, sha512, shake256],
 	Hashs = RecommendedHashs -- ((RecommendedHashs -- proplists:get_value(hashs, Supports)) -- ExternalHashs),
-	RecommendedPublicKeys = [ec_gf2m, ecdh, ecdsa, ed25519, ed25519ph, ed448, ed448ph, rsa, x25519, x448],
+	RecommendedPublicKeys = [ec_gf2m, ecdh, ecdsa, ed25519, ed25519ph, ed448, ed448ph, ml_dsa_44, ml_dsa_65, ml_dsa_87, rsa, x25519, x448],
 	PublicKeys = RecommendedPublicKeys -- ((RecommendedPublicKeys -- proplists:get_value(public_keys, Supports)) -- ExternalPublicKeys),
 	[
 		{ciphers, Ciphers},
@@ -360,6 +365,7 @@ supports() ->
 		<<"DEF">>
 	], Supports, []),
 	JWKKTY = support_check([
+		{<<"AKP">>, public_keys, ml_dsa_44},
 		<<"EC">>,
 		<<"oct">>,
 		<<"OKP">>,
@@ -386,6 +392,9 @@ supports() ->
 		<<"HS256">>,
 		<<"HS384">>,
 		<<"HS512">>,
+		{<<"ML-DSA-44">>, public_keys, ml_dsa_44},
+		{<<"ML-DSA-65">>, public_keys, ml_dsa_65},
+		{<<"ML-DSA-87">>, public_keys, ml_dsa_87},
 		{<<"PS256">>, rsa_sign, rsa_pkcs1_pss_padding},
 		{<<"PS384">>, rsa_sign, rsa_pkcs1_pss_padding},
 		{<<"PS512">>, rsa_sign, rsa_pkcs1_pss_padding},

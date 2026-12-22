@@ -23,6 +23,8 @@
 -export([encode/1]).
 -export([json_module/0]).
 -export([json_module/1]).
+-export([mldsa_module/0]).
+-export([mldsa_module/1]).
 -export([pbes2_count_maximum/0]).
 -export([pbes2_count_maximum/1]).
 -export([sha3_module/0]).
@@ -87,6 +89,12 @@ json_module() ->
 
 json_module(JSONModule) when is_atom(JSONModule) ->
 	?MAYBE_START_JOSE(jose_server:json_module(JSONModule)).
+
+mldsa_module() ->
+	?MAYBE_START_JOSE(ets:lookup_element(?TAB, mldsa_module, 2)).
+
+mldsa_module(MLDSAModule) when is_atom(MLDSAModule) ->
+	?MAYBE_START_JOSE(jose_server:mldsa_module(MLDSAModule)).
 
 -spec pbes2_count_maximum() -> non_neg_integer().
 pbes2_count_maximum() ->
