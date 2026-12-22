@@ -88,6 +88,20 @@ from_key(#'PrivateKeyInfo'{privateKeyAlgorithm={'PrivateKeyAlgorithmIdentifier',
 	from_key(public_key:der_decode('RSAPrivateKey', PrivateKey));
 from_key(#'PrivateKeyInfo'{privateKeyAlgorithm={'PrivateKeyAlgorithmIdentifier', ?'id-ecPublicKey', _}, privateKey=PrivateKey}) ->
 	from_key(public_key:der_decode('ECPrivateKey', PrivateKey));
+%% ML-DSA keys of the `public_key' application (Erlang/OTP 28.1 or later),
+%% matched as tuples so that this module still compiles on older releases.
+from_key(MLDSAPublicKey={'ML-DSAPublicKey', _, _}) ->
+	from_mldsa_key(MLDSAPublicKey);
+from_key(MLDSAPrivateKey={'ML-DSAPrivateKey', _, _, _}) ->
+	from_mldsa_key(MLDSAPrivateKey);
+%% Before Erlang/OTP 28.1, `public_key' does not decode ML-DSA private keys.
+%% The error does not carry the key.
+from_key(#'PrivateKeyInfo'{privateKeyAlgorithm=#'PrivateKeyInfo_privateKeyAlgorithm'{algorithm=?'jose_id-ml-dsa-44'}}) ->
+	{error, {mldsa_not_supported, mldsa44}};
+from_key(#'PrivateKeyInfo'{privateKeyAlgorithm=#'PrivateKeyInfo_privateKeyAlgorithm'{algorithm=?'jose_id-ml-dsa-65'}}) ->
+	{error, {mldsa_not_supported, mldsa65}};
+from_key(#'PrivateKeyInfo'{privateKeyAlgorithm=#'PrivateKeyInfo_privateKeyAlgorithm'{algorithm=?'jose_id-ml-dsa-87'}}) ->
+	{error, {mldsa_not_supported, mldsa87}};
 from_key(UnknownKey) ->
 	{error, {unknown_key, UnknownKey}}.
 
@@ -183,3 +197,12 @@ key_encryptor(_KTY, _Fields, Key) when is_binary(Key) ->
 %%%-------------------------------------------------------------------
 %%% Internal functions
 %%%-------------------------------------------------------------------
+
+%% @private
+from_mldsa_key(MLDSAKey) ->
+	case ?KTY_AKP_MLDSA_MODULE:from_key(MLDSAKey) of
+		{error, Reason} ->
+			{error, Reason};
+		{KTY, Fields} ->
+			{?KTY_AKP_MLDSA_MODULE, {KTY, Fields}}
+	end.

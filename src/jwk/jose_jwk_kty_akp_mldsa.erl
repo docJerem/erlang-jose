@@ -35,6 +35,17 @@
 -export([verifier/2]).
 -export([verify/4]).
 
+%% API
+-export([from_der/1]).
+-export([from_der/2]).
+-export([from_key/1]).
+-export([from_pem/1]).
+-export([from_pem/2]).
+-export([to_der/1]).
+-export([to_der/2]).
+-export([to_pem/1]).
+-export([to_pem/2]).
+
 %% Macros
 -define(seedbytes, 32).
 -define(is_parameter_set(P), (P =:= 'ML-DSA-44' orelse P =:= 'ML-DSA-65' orelse P =:= 'ML-DSA-87')).
@@ -148,6 +159,82 @@ verify(_Message, _ALG, _Signature, {ParameterSet, _PK}) when ?is_parameter_set(P
 	%% Nor for an algorithm of another family.
 	false.
 
+%%====================================================================
+%% API functions
+%%====================================================================
+
+from_der(DERBinary) when is_binary(DERBinary) ->
+	case jose_jwk_der:from_binary(DERBinary) of
+		{?MODULE, {Key, Fields}} ->
+			{Key, Fields}
+	end.
+
+from_der(Password, DERBinary) when is_binary(DERBinary) ->
+	case jose_jwk_der:from_binary(Password, DERBinary) of
+		{?MODULE, {Key, Fields}} ->
+			{Key, Fields}
+	end.
+
+from_key({'ML-DSAPublicKey', Type, PK}) when is_binary(PK) ->
+	ParameterSet = parameter_set_from_type(Type),
+	PublicKeyBytes = jose_mldsa:publickeybytes(ParameterSet),
+	<< _:PublicKeyBytes/binary >> = PK,
+	{{ParameterSet, PK}, #{}};
+from_key({'ML-DSAPrivateKey', Type, <<>>, ExpandedKey}) when is_binary(ExpandedKey) ->
+	%% RFC 9964, Section 4: the private key of an "AKP" key is the seed, which
+	%% cannot be recovered from the expanded key.
+	{error, {mldsa_seed_required, Type}};
+from_key(PrivateKey = {'ML-DSAPrivateKey', Type, << _:?seedbytes/binary >>, ExpandedKey}) when is_binary(ExpandedKey) ->
+	%% Importing a private key derives its public key from the seed. Without
+	%% an ML-DSA provider this is an error that does not carry the key.
+	case jose_mldsa:is_supported() of
+		true ->
+			from_private_key(PrivateKey);
+		false ->
+			{error, {mldsa_not_supported, Type}}
+	end.
+
+from_pem(PEMBinary) when is_binary(PEMBinary) ->
+	case jose_jwk_pem:from_binary(PEMBinary) of
+		{?MODULE, {Key, Fields}} ->
+			{Key, Fields};
+		PEMError ->
+			PEMError
+	end.
+
+from_pem(Password, PEMBinary) when is_binary(PEMBinary) ->
+	case jose_jwk_pem:from_binary(Password, PEMBinary) of
+		{?MODULE, {Key, Fields}} ->
+			{Key, Fields};
+		PEMError ->
+			PEMError
+	end.
+
+to_der(Key = {_ParameterSet, _PK, _Seed}) ->
+	jose_public_key:der_encode('PrivateKeyInfo', to_key(Key));
+to_der(Key = {_ParameterSet, _PK}) ->
+	{'SubjectPublicKeyInfo', DERBinary, not_encrypted} = jose_public_key:pem_entry_encode('SubjectPublicKeyInfo', to_key(Key)),
+	DERBinary.
+
+to_der(Password, Key = {_ParameterSet, _PK, _Seed}) ->
+	jose_jwk_der:to_binary(Password, 'PrivateKeyInfo', to_key(Key));
+to_der(_Password, Key = {_ParameterSet, _PK}) ->
+	%% A public key is not encrypted.
+	to_der(Key).
+
+to_pem(Key = {_ParameterSet, _PK, _Seed}) ->
+	PEMEntry = jose_public_key:pem_entry_encode('PrivateKeyInfo', to_key(Key)),
+	jose_public_key:pem_encode([PEMEntry]);
+to_pem(Key = {_ParameterSet, _PK}) ->
+	PEMEntry = jose_public_key:pem_entry_encode('SubjectPublicKeyInfo', to_key(Key)),
+	jose_public_key:pem_encode([PEMEntry]).
+
+to_pem(Password, Key = {_ParameterSet, _PK, _Seed}) ->
+	jose_jwk_pem:to_binary(Password, 'PrivateKeyInfo', to_key(Key));
+to_pem(_Password, Key = {_ParameterSet, _PK}) ->
+	%% A public key is not encrypted.
+	to_pem(Key).
+
 %%%-------------------------------------------------------------------
 %%% Internal functions
 %%%-------------------------------------------------------------------
@@ -167,6 +254,27 @@ generate_key_like(ParameterSet, Fields) ->
 parameter_set_from_binary(<<"ML-DSA-44">>) -> 'ML-DSA-44';
 parameter_set_from_binary(<<"ML-DSA-65">>) -> 'ML-DSA-65';
 parameter_set_from_binary(<<"ML-DSA-87">>) -> 'ML-DSA-87'.
+
+%% @private
+from_private_key({'ML-DSAPrivateKey', Type, Seed, <<>>}) ->
+	ParameterSet = parameter_set_from_type(Type),
+	PK = jose_mldsa:seed_to_public(ParameterSet, Seed),
+	{{ParameterSet, PK, Seed}, #{}};
+from_private_key({'ML-DSAPrivateKey', Type, Seed, ExpandedKey}) ->
+	%% RFC 9881, Section 6: when both the seed and the expanded key are
+	%% present, the expanded key must be the one derived from the seed.
+	ParameterSet = parameter_set_from_type(Type),
+	case jose_jwa:constant_time_compare(jose_mldsa:seed_to_expanded(ParameterSet, Seed), ExpandedKey) of
+		true ->
+			from_private_key({'ML-DSAPrivateKey', Type, Seed, <<>>});
+		false ->
+			{error, {inconsistent_mldsa_private_key, Type}}
+	end.
+
+%% @private
+parameter_set_from_type(mldsa44) -> 'ML-DSA-44';
+parameter_set_from_type(mldsa65) -> 'ML-DSA-65';
+parameter_set_from_type(mldsa87) -> 'ML-DSA-87'.
 
 %% @private
 type('ML-DSA-44') -> mldsa44;

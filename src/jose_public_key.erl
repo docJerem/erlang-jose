@@ -827,6 +827,30 @@ i2k(ECPrivateKey = {'ECPrivateKey', _, PrivateKey, {namedCurve, ?'jose_id-EdDSA2
 i2k(#'SubjectPublicKeyInfo'{
 	algorithm =
 		#'AlgorithmIdentifier'{
+			algorithm = ?'jose_id-ml-dsa-44'
+		},
+	subjectPublicKey = PublicKey
+}) when is_binary(PublicKey) ->
+	{'ML-DSAPublicKey', mldsa44, PublicKey};
+i2k(#'SubjectPublicKeyInfo'{
+	algorithm =
+		#'AlgorithmIdentifier'{
+			algorithm = ?'jose_id-ml-dsa-65'
+		},
+	subjectPublicKey = PublicKey
+}) when is_binary(PublicKey) ->
+	{'ML-DSAPublicKey', mldsa65, PublicKey};
+i2k(#'SubjectPublicKeyInfo'{
+	algorithm =
+		#'AlgorithmIdentifier'{
+			algorithm = ?'jose_id-ml-dsa-87'
+		},
+	subjectPublicKey = PublicKey
+}) when is_binary(PublicKey) ->
+	{'ML-DSAPublicKey', mldsa87, PublicKey};
+i2k(#'SubjectPublicKeyInfo'{
+	algorithm =
+		#'AlgorithmIdentifier'{
 			algorithm = ?'jose_id-EdDSA25519'
 		},
 	subjectPublicKey = << PublicKey:32/binary >>

@@ -46,6 +46,9 @@
 -define('jose_id-X448', {1,3,101,111}).
 -define('jose_id-EdDSA25519', {1,3,101,112}).
 -define('jose_id-EdDSA448', {1,3,101,113}).
+-define('jose_id-ml-dsa-44', {2,16,840,1,101,3,4,3,17}).
+-define('jose_id-ml-dsa-65', {2,16,840,1,101,3,4,3,18}).
+-define('jose_id-ml-dsa-87', {2,16,840,1,101,3,4,3,19}).
 
 -record(jose_EdDSA25519PublicKey, {
 	publicKey = undefined :: undefined | << _:256 >>
